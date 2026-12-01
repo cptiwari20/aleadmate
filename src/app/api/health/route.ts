@@ -1,4 +1,4 @@
-import { isDatabaseConfigured, optionalEnv } from "@/lib/env";
+import { isDatabaseConfigured, knownDatabaseKeys, optionalEnv } from "@/lib/env";
 import { getPrisma } from "@/lib/prisma";
 import { storeMode } from "@/lib/waitlist/store";
 
@@ -52,6 +52,7 @@ export async function GET() {
     vercelEnv: optionalEnv("VERCEL_ENV") ?? null,
     storeMode: storeMode(),
     databaseConfigured: isDatabaseConfigured(),
+    databaseVarNames: knownDatabaseKeys(),
     database: await databaseStatus(),
     slackConfigured: Boolean(optionalEnv("SLACK_WAITLIST_WEBHOOK_URL")),
     slackVarNames,

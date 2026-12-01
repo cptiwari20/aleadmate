@@ -29,8 +29,44 @@ export function requireEnv(key: string): string {
  */
 const PLACEHOLDER = /USER:PASSWORD|HOST\.neon\.tech|^your[-_]/i;
 
-export const databaseUrl = () => {
-  const url = optionalEnv("DATABASE_URL");
-  return url && !PLACEHOLDER.test(url) ? url : undefined;
-};
+/**
+ * Neon's Vercel integration does not create DATABASE_URL / DIRECT_DATABASE_URL.
+ * It creates prefixed names like DATABASE_URL_UNPOOLED and
+ * DATABASE_POSTGRES_PRISMA_URL, so accepting only our own names means a
+ * correctly provisioned database looks unconfigured. First match wins.
+ */
+const POOLED_KEYS = [
+  "DATABASE_URL",
+  "DATABASE_POSTGRES_PRISMA_URL",
+  "POSTGRES_PRISMA_URL",
+  "DATABASE_POSTGRES_URL",
+  "POSTGRES_URL",
+] as const;
+
+/** Schema changes need the direct (unpooled) connection. */
+const DIRECT_KEYS = [
+  "DIRECT_DATABASE_URL",
+  "DATABASE_URL_UNPOOLED",
+  "DATABASE_POSTGRES_URL_NON_POOLING",
+  "POSTGRES_URL_NON_POOLING",
+] as const;
+
+function firstUsable(keys: readonly string[]): string | undefined {
+  for (const key of keys) {
+    const value = optionalEnv(key);
+    if (value && !PLACEHOLDER.test(value)) return value;
+  }
+  return undefined;
+}
+
+/** Runtime connection, pooled where available. */
+export const databaseUrl = () => firstUsable(POOLED_KEYS) ?? firstUsable(DIRECT_KEYS);
+
+/** Migration connection, direct where available. */
+export const directDatabaseUrl = () => firstUsable(DIRECT_KEYS) ?? firstUsable(POOLED_KEYS);
+
+/** Names only, for diagnostics — never values. */
+export const knownDatabaseKeys = () =>
+  [...POOLED_KEYS, ...DIRECT_KEYS].filter((key) => Boolean(optionalEnv(key)));
+
 export const isDatabaseConfigured = () => Boolean(databaseUrl());
